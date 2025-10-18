@@ -5,9 +5,10 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
+import {Pausable} from "@openzeppelin/contracts/utils/Pausable.sol";
 import {IAllowanceTransfer} from "./interfaces/IAllowanceTransfer.sol";
 
-contract Commission is Ownable, ReentrancyGuard {
+contract Commission is Ownable, ReentrancyGuard, Pausable {
     using SafeERC20 for IERC20;
 
     struct Referrer { address account; bool enabled; }
@@ -58,6 +59,14 @@ contract Commission is Ownable, ReentrancyGuard {
         emit Permit2Set(_permit2);
     }
 
+    function pause() external onlyOwner {
+        _pause();
+    }
+
+    function unpause() external onlyOwner {
+        _unpause();
+    }
+
     function setCommissionBps(uint16 _bps) external onlyOwner {
         require(_bps <= 10_000, "bps>10000");
         commissionBps = _bps;
@@ -80,7 +89,7 @@ contract Commission is Ownable, ReentrancyGuard {
         emit ReferrerRemoved(refId);
     }
 
-    function pay(bytes32 refId, uint256 amount) public nonReentrant {
+    function pay(bytes32 refId, uint256 amount) public nonReentrant whenNotPaused {
         require(amount > 0, "amount=0");
 
         IERC20 token = IERC20(paymentToken);
@@ -89,7 +98,7 @@ contract Commission is Ownable, ReentrancyGuard {
         _splitAndForward(refId, amount);
     }
 
-    function payWithPermit2(bytes32 refId, uint256 amount, IAllowanceTransfer.PermitSingle calldata permit, bytes calldata signature) external nonReentrant {
+    function payWithPermit2(bytes32 refId, uint256 amount, IAllowanceTransfer.PermitSingle calldata permit, bytes calldata signature) external nonReentrant whenNotPaused {
         require(amount > 0, "amount=0");
         require(permit2 != address(0), "permit2 unset");
         require(permit.permitted.token == paymentToken, "wrong token");

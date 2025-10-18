@@ -132,6 +132,32 @@ describe("Commission", function () {
     expect(await token.balanceOf(referrer.address)).to.equal(100_000);
     expect(await token.balanceOf(treasury.address)).to.equal(900_000);
   });
+
+  it("pause blocks payments and unpause restores", async function () {
+    const [owner, treasury, payer, referrer] = await ethers.getSigners();
+    const MockToken = await ethers.getContractFactory("contracts/mocks/MockERC20.sol:MockERC20");
+    const token = await MockToken.deploy("Mock", "MCK", 6);
+    await token.waitForDeployment();
+
+    const Commission = await ethers.getContractFactory("Commission");
+    const commission = await Commission.deploy(owner.address, treasury.address, await token.getAddress(), 1000);
+    await commission.waitForDeployment();
+
+    const refId = ethers.encodeBytes32String("PAUSE");
+    await commission.connect(owner).setReferrer(refId, referrer.address);
+    await commission.connect(owner).enableReferrer(refId, true);
+
+    await token.mint(payer.address, 1_000_000);
+    await token.connect(payer).approve(await commission.getAddress(), 1_000_000);
+
+    await commission.connect(owner).pause();
+    await expect(commission.connect(payer).pay(refId, 1_000_000)).to.be.revertedWithCustomError(commission, "EnforcedPause");
+
+    await commission.connect(owner).unpause();
+    await commission.connect(payer).pay(refId, 1_000_000);
+    expect(await token.balanceOf(referrer.address)).to.equal(100_000);
+    expect(await token.balanceOf(treasury.address)).to.equal(900_000);
+  });
 });
 
 

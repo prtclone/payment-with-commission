@@ -1,4 +1,4 @@
-## Commission Contract
+## Payment With Commission Contract
 
 Minimal guide to build, test, and deploy the commission contract.
 
@@ -11,7 +11,7 @@ Minimal guide to build, test, and deploy the commission contract.
 
 ```bash
 pnpm install
-pnpm approve-builds
+(pnpm approve-builds)
 ```
 
 ### Compile
@@ -74,5 +74,45 @@ On success an artifact is written to `deployments/commission.<network>.json` wit
 
 - Permit2 is optional; if not provided at deploy, you can set it later via the owner-only `setPermit2(address)`.
 - Commit messages are checked with commitlint; use Conventional Commits (e.g., `feat:`, `fix:`, `docs:`).
+
+### Frontend usage (ethers v6)
+
+Amounts are in token units (USDC has 6 decimals). `refId` is `bytes32`.
+
+Approve + pay:
+
+```ts
+import { ethers } from 'ethers';
+
+const provider = new ethers.BrowserProvider(window.ethereum);
+const signer = await provider.getSigner();
+
+const usdc = new ethers.Contract(usdcAddress, erc20Abi, signer);
+const commission = new ethers.Contract(commissionAddress, commissionAbi, signer);
+
+const refId = ethers.encodeBytes32String(orderId);
+await usdc.approve(commissionAddress, amount);
+await commission.pay(refId, amount);
+```
+
+Permit2 + payWithPermit2 (conceptual):
+
+```ts
+// 1) Build and sign a Permit2 PermitSingle using the Permit2 SDK (client-side)
+// permitted.token = usdcAddress, permitted.amount >= amount
+// spender = commissionAddress
+
+const permit = {
+  permitted: { token: usdcAddress, amount },
+  nonce: 0n,
+  deadline: BigInt(Math.floor(Date.now()/1000) + 3600),
+  spender: commissionAddress,
+  sigDeadline: BigInt(Math.floor(Date.now()/1000) + 3600),
+};
+
+// signature = await signPermit2(permit) // via Permit2 SDK/util
+
+await commission.payWithPermit2(refId, amount, permit, signature);
+```
 
 

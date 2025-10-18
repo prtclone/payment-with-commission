@@ -12,11 +12,11 @@ async function main() {
   await usdc.waitForDeployment();
   console.log("Mock USDC:", await usdc.getAddress());
 
-  // Deploy commission
-  const Commission = await ethers.getContractFactory("Commission");
-  const commission = await Commission.deploy(deployer.address, treasury.address, await usdc.getAddress(), 1000);
+  // Deploy payment
+  const Payment = await ethers.getContractFactory("Payment");
+  const commission = await Payment.deploy(deployer.address, treasury.address, await usdc.getAddress(), 1000);
   await commission.waitForDeployment();
-  console.log("Commission:", await commission.getAddress());
+  console.log("Payment:", await commission.getAddress());
 
   // Setup a sample referrer
   const refId = ethers.encodeBytes32String("LOCAL-REF");

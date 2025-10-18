@@ -1,7 +1,7 @@
 import { expect } from "chai";
 import { ethers } from "hardhat";
 
-describe("Commission", function () {
+describe("Payment", function () {
   it("splits payments to referrer and treasury", async function () {
     const [owner, treasury, payer, referrer] = await ethers.getSigners();
 
@@ -9,8 +9,8 @@ describe("Commission", function () {
     const token = await MockToken.deploy("Mock", "MCK", 6);
     await token.waitForDeployment();
 
-    const Commission = await ethers.getContractFactory("Commission");
-    const commission = await Commission.deploy(owner.address, treasury.address, await token.getAddress(), 1000);
+    const Payment = await ethers.getContractFactory("Payment");
+    const commission = await Payment.deploy(owner.address, treasury.address, await token.getAddress(), 1000);
     await commission.waitForDeployment();
 
     const refId = ethers.encodeBytes32String("ORDER-1");
@@ -34,8 +34,8 @@ describe("Commission", function () {
     const token = await MockToken.deploy("Mock", "MCK", 6);
     await token.waitForDeployment();
 
-    const Commission = await ethers.getContractFactory("Commission");
-    const commission = await Commission.deploy(owner.address, treasury.address, await token.getAddress(), 1000);
+    const Payment = await ethers.getContractFactory("Payment");
+    const commission = await Payment.deploy(owner.address, treasury.address, await token.getAddress(), 1000);
     await commission.waitForDeployment();
 
     const refId = ethers.encodeBytes32String("UNKNOWN");
@@ -54,8 +54,8 @@ describe("Commission", function () {
     const token = await MockToken.deploy("Mock", "MCK", 6);
     await token.waitForDeployment();
 
-    const Commission = await ethers.getContractFactory("Commission");
-    const commission = await Commission.deploy(owner.address, treasury.address, await token.getAddress(), 1000);
+    const Payment = await ethers.getContractFactory("Payment");
+    const commission = await Payment.deploy(owner.address, treasury.address, await token.getAddress(), 1000);
     await commission.waitForDeployment();
 
     await expect(commission.connect(other).setTreasury(other.address)).to.be.reverted; // onlyOwner
@@ -87,8 +87,8 @@ describe("Commission", function () {
     const token = await MockToken.deploy("Mock", "MCK", 6);
     await token.waitForDeployment();
 
-    const Commission = await ethers.getContractFactory("Commission");
-    const commission = await Commission.deploy(owner.address, treasury.address, await token.getAddress(), 1000);
+    const Payment = await ethers.getContractFactory("Payment");
+    const commission = await Payment.deploy(owner.address, treasury.address, await token.getAddress(), 1000);
     await commission.waitForDeployment();
 
     await token.mint(await commission.getAddress(), 12345);
@@ -102,8 +102,8 @@ describe("Commission", function () {
     const token = await MockToken.deploy("Mock", "MCK", 6);
     await token.waitForDeployment();
 
-    const Commission = await ethers.getContractFactory("Commission");
-    const commission = await Commission.deploy(owner.address, treasury.address, await token.getAddress(), 1000);
+    const Payment = await ethers.getContractFactory("Payment");
+    const commission = await Payment.deploy(owner.address, treasury.address, await token.getAddress(), 1000);
     await commission.waitForDeployment();
 
     const MockPermit2 = await ethers.getContractFactory("contracts/mocks/MockPermit2.sol:MockPermit2");
@@ -139,8 +139,8 @@ describe("Commission", function () {
     const token = await MockToken.deploy("Mock", "MCK", 6);
     await token.waitForDeployment();
 
-    const Commission = await ethers.getContractFactory("Commission");
-    const commission = await Commission.deploy(owner.address, treasury.address, await token.getAddress(), 1000);
+    const Payment = await ethers.getContractFactory("Payment");
+    const commission = await Payment.deploy(owner.address, treasury.address, await token.getAddress(), 1000);
     await commission.waitForDeployment();
 
     const refId = ethers.encodeBytes32String("PAUSE");

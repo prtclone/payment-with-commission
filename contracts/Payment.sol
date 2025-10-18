@@ -8,7 +8,7 @@ import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol
 import {Pausable} from "@openzeppelin/contracts/utils/Pausable.sol";
 import {IAllowanceTransfer} from "./interfaces/IAllowanceTransfer.sol";
 
-contract Commission is Ownable, ReentrancyGuard, Pausable {
+contract Payment is Ownable, ReentrancyGuard, Pausable {
     using SafeERC20 for IERC20;
 
     struct Referrer { address account; bool enabled; }

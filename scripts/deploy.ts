@@ -19,12 +19,12 @@ async function main() {
   if (permit2 && !ethers.isAddress(permit2)) throw new Error("PERMIT2_ADDRESS invalid");
   if (bps < 0 || bps > 10_000) throw new Error("COMMISSION_BPS out of range (0..10000)");
 
-  const Commission = await ethers.getContractFactory("Commission");
-  const commission = await Commission.deploy(owner, treasury, token, bps);
+  const Payment = await ethers.getContractFactory("Payment");
+  const commission = await Payment.deploy(owner, treasury, token, bps);
   const tx = commission.deploymentTransaction();
   await commission.waitForDeployment();
   const address = await commission.getAddress();
-  console.log("Commission deployed at:", address);
+  console.log("Payment deployed at:", address);
 
   if (permit2) {
     const setTx = await commission.setPermit2(permit2);
@@ -50,7 +50,7 @@ async function main() {
   };
   const dir = path.join(process.cwd(), "deployments");
   mkdirSync(dir, { recursive: true });
-  const file = path.join(dir, `commission.${network.name}.json`);
+  const file = path.join(dir, `payment.${network.name}.json`);
   writeFileSync(file, JSON.stringify(artifact, null, 2));
   console.log("Wrote deployment artifact:", file);
 }

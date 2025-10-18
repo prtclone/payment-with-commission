@@ -22,4 +22,9 @@ Sign-off protocol:
 2. Client answers `open-questions.md`.
 3. Scope is locked for the next milestone; we proceed to implementation and tests.
 
+Permit2 (optional)
+
+- Deploys do not require a Permit2 address. If `PERMIT2_ADDRESS` is unset, deployment proceeds and the Permit2 path remains disabled.
+- You can enable Permit2 later via the owner-only function `setPermit2(address)`, or enable it during deployment by setting `PERMIT2_ADDRESS` in the environment.
+
 

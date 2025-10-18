@@ -1,0 +1,10 @@
+node_modules/
+.env
+.env.*
+cache/
+artifacts/
+typechain-types/
+dist/
+.DS_Store
+
+

@@ -1,6 +1,6 @@
-## Payment With Commission Contract
+## Payment Contract (with optional commission split)
 
-Minimal guide to build, test, and deploy the commission contract.
+Minimal guide to build, test, and deploy the payment contract.
 
 ### Prerequisites
 
@@ -40,7 +40,7 @@ In another terminal (same project directory):
 make deploy-local
 ```
 
-This deploys a mock USDC and the `Commission` contract, then seeds a sample referrer.
+This deploys a mock USDC and the payment contract, then seeds a sample referrer.
 
 ### Sepolia/Mainnet deploy
 
@@ -79,7 +79,7 @@ On success an artifact is written to `deployments/commission.<network>.json` wit
 
 Amounts are in token units (USDC has 6 decimals). `refId` is `bytes32`.
 
-Approve + pay:
+Approve + pay (primary flow):
 
 ```ts
 import { ethers } from 'ethers';
@@ -88,31 +88,31 @@ const provider = new ethers.BrowserProvider(window.ethereum);
 const signer = await provider.getSigner();
 
 const usdc = new ethers.Contract(usdcAddress, erc20Abi, signer);
-const commission = new ethers.Contract(commissionAddress, commissionAbi, signer);
+const payment = new ethers.Contract(paymentContractAddress, paymentAbi, signer);
 
 const refId = ethers.encodeBytes32String(orderId);
-await usdc.approve(commissionAddress, amount);
-await commission.pay(refId, amount);
+await usdc.approve(paymentContractAddress, amount);
+await payment.pay(refId, amount);
 ```
 
-Permit2 + payWithPermit2 (conceptual):
+Permit2 + payWithPermit2 (optional):
 
 ```ts
 // 1) Build and sign a Permit2 PermitSingle using the Permit2 SDK (client-side)
 // permitted.token = usdcAddress, permitted.amount >= amount
-// spender = commissionAddress
+// spender = paymentContractAddress
 
 const permit = {
   permitted: { token: usdcAddress, amount },
   nonce: 0n,
   deadline: BigInt(Math.floor(Date.now()/1000) + 3600),
-  spender: commissionAddress,
+  spender: paymentContractAddress,
   sigDeadline: BigInt(Math.floor(Date.now()/1000) + 3600),
 };
 
 // signature = await signPermit2(permit) // via Permit2 SDK/util
 
-await commission.payWithPermit2(refId, amount, permit, signature);
+await payment.payWithPermit2(refId, amount, permit, signature);
 ```
 
 

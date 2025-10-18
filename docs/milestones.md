@@ -5,7 +5,7 @@ Milestones (Draft)
   - Repo scaffolding (pnpm, Hardhat TS, Node 22, Husky/commitlint)
 
 - M1 – Contract MVP
-  - Implement CommissionContract (single allowed ERC‑20, global commissionBps)
+  - Implement PaymentContract (single allowed ERC‑20, global commissionBps)
   - Unit tests (payments, admin ops, security checks)
   - Deploy to local and testnet with scripts
 

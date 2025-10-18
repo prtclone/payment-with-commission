@@ -1,6 +1,6 @@
 Docs
 
-This directory collects planning artifacts for the commission contract project.
+This directory collects planning artifacts for the payment contract project.
 
 - Abstract: high-level UX, data flow, on-chain transactions
 - Requirements: functional, non-functional, security, administration

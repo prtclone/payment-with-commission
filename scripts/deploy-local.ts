@@ -14,14 +14,14 @@ async function main() {
 
   // Deploy payment
   const Payment = await ethers.getContractFactory("Payment");
-  const commission = await Payment.deploy(deployer.address, treasury.address, await usdc.getAddress(), 1000);
-  await commission.waitForDeployment();
-  console.log("Payment:", await commission.getAddress());
+  const payment = await Payment.deploy(deployer.address, treasury.address, await usdc.getAddress(), 1000);
+  await payment.waitForDeployment();
+  console.log("Payment:", await payment.getAddress());
 
   // Setup a sample referrer
   const refId = ethers.encodeBytes32String("LOCAL-REF");
-  await commission.setReferrer(refId, referrer.address);
-  await commission.enableReferrer(refId, true);
+  await payment.setReferrer(refId, referrer.address);
+  await payment.enableReferrer(refId, true);
 
   console.log("Referrer set for refId LOCAL-REF:", referrer.address);
 }

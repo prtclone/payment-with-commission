@@ -3,7 +3,7 @@ Architecture (Draft)
 Components
 
 - Frontend (checkout): collects `refId` and amount; orchestrates approve/permit + pay call.
-- CommissionContract (Solidity): stores treasury, commissionBps, referrer mapping; processes payments.
+- PaymentContract (Solidity): stores treasury, commissionBps, referrer mapping; processes payments.
 - Admin (multisig): manages configuration and referrers.
 - Indexer/Analytics (optional): consumes events for reconciliation and reporting.
 

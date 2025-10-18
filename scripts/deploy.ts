@@ -20,14 +20,14 @@ async function main() {
   if (bps < 0 || bps > 10_000) throw new Error("COMMISSION_BPS out of range (0..10000)");
 
   const Payment = await ethers.getContractFactory("Payment");
-  const commission = await Payment.deploy(owner, treasury, token, bps);
-  const tx = commission.deploymentTransaction();
-  await commission.waitForDeployment();
-  const address = await commission.getAddress();
+  const payment = await Payment.deploy(owner, treasury, token, bps);
+  const tx = payment.deploymentTransaction();
+  await payment.waitForDeployment();
+  const address = await payment.getAddress();
   console.log("Payment deployed at:", address);
 
   if (permit2) {
-    const setTx = await commission.setPermit2(permit2);
+    const setTx = await payment.setPermit2(permit2);
     await setTx.wait();
     console.log("Permit2 set:", permit2);
   }

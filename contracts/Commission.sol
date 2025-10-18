@@ -5,6 +5,7 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
+import {IAllowanceTransfer} from "./interfaces/IAllowanceTransfer.sol";
 
 contract Commission is Ownable, ReentrancyGuard {
     using SafeERC20 for IERC20;
@@ -20,9 +21,11 @@ contract Commission is Ownable, ReentrancyGuard {
     event TreasurySet(address indexed treasury);
     event CommissionBpsSet(uint16 commissionBps);
     event PaymentTokenSet(address indexed token);
+    event Permit2Set(address indexed permit2);
 
     address public treasury;
     address public paymentToken;
+    address public permit2; // optional Permit2 address
     uint16 public commissionBps; // 0..10000
     mapping(bytes32 => Referrer) public referrers;
 
@@ -50,6 +53,11 @@ contract Commission is Ownable, ReentrancyGuard {
         emit PaymentTokenSet(_token);
     }
 
+    function setPermit2(address _permit2) external onlyOwner {
+        permit2 = _permit2;
+        emit Permit2Set(_permit2);
+    }
+
     function setCommissionBps(uint16 _bps) external onlyOwner {
         require(_bps <= 10_000, "bps>10000");
         commissionBps = _bps;
@@ -72,21 +80,45 @@ contract Commission is Ownable, ReentrancyGuard {
         emit ReferrerRemoved(refId);
     }
 
-    function pay(bytes32 refId, uint256 amount) external nonReentrant {
-        Referrer memory r = referrers[refId];
-        require(r.account != address(0) && r.enabled, "referrer disabled");
+    function pay(bytes32 refId, uint256 amount) public nonReentrant {
         require(amount > 0, "amount=0");
 
         IERC20 token = IERC20(paymentToken);
         token.safeTransferFrom(msg.sender, address(this), amount);
 
-        uint256 commissionAmount = (amount * commissionBps) / 10_000;
-        uint256 treasuryAmount = amount - commissionAmount;
+        _splitAndForward(refId, amount);
+    }
 
-        if (commissionAmount > 0) {
-            token.safeTransfer(r.account, commissionAmount);
-            emit CommissionPaid(refId, r.account, commissionAmount);
+    function payWithPermit2(bytes32 refId, uint256 amount, IAllowanceTransfer.PermitSingle calldata permit, bytes calldata signature) external nonReentrant {
+        require(amount > 0, "amount=0");
+        require(permit2 != address(0), "permit2 unset");
+        require(permit.permitted.token == paymentToken, "wrong token");
+        require(permit.permitted.amount >= amount, "permit<amount");
+
+        // Collect tokens to this contract using Permit2
+        IAllowanceTransfer(permit2).permit(msg.sender, permit, signature);
+        IAllowanceTransfer(permit2).transferFrom(msg.sender, address(this), uint160(amount), paymentToken);
+
+        _splitAndForward(refId, amount);
+    }
+
+    function _splitAndForward(bytes32 refId, uint256 amount) internal {
+        Referrer memory r = referrers[refId];
+        IERC20 token = IERC20(paymentToken);
+
+        uint256 commissionAmount;
+        address commissionTo = r.enabled && r.account != address(0) ? r.account : address(0);
+        if (commissionTo != address(0)) {
+            commissionAmount = (amount * commissionBps) / 10_000;
+            if (commissionAmount > 0) {
+                token.safeTransfer(commissionTo, commissionAmount);
+                emit CommissionPaid(refId, commissionTo, commissionAmount);
+            }
+        } else {
+            commissionAmount = 0; // full amount goes to treasury when ref is missing/disabled
         }
+
+        uint256 treasuryAmount = amount - commissionAmount;
         if (treasuryAmount > 0) {
             token.safeTransfer(treasury, treasuryAmount);
             emit TreasuryPaid(treasuryAmount);

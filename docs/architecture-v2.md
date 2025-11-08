@@ -34,7 +34,7 @@ graph TB
     Admin -->|registerReferrers<br/>bootstrap leaders| Registry
     Payer -->|pay<br/>payPermit2| Payment
     Referrers -->|setChildShare| Registry
-    
+
     Payment -->|query lineage<br/>get referrer info| Registry
     Payment -->|getPrice<br/>validate age| PriceOracle
     PriceOracle -->|latestRoundData| Chainlink

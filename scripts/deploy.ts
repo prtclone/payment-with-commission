@@ -8,49 +8,59 @@ async function main() {
 
   const owner = process.env.OWNER_ADDRESS || deployer.address;
   const treasury = process.env.TREASURY_ADDRESS || "";
-  const token = process.env.PAYMENT_TOKEN_ADDRESS || "";
-  const permit2 = process.env.PERMIT2_ADDRESS || "";
-  const bps = Number(process.env.COMMISSION_BPS || 1000);
+  const usdcAddress = process.env.USDC_ADDRESS || "";
+  const usdtAddress = process.env.USDT_ADDRESS || "";
 
-  if (!treasury || !token) throw new Error("Missing TREASURY_ADDRESS or PAYMENT_TOKEN_ADDRESS env var");
+  if (!treasury) throw new Error("Missing TREASURY_ADDRESS env var");
   if (!ethers.isAddress(owner)) throw new Error("OWNER_ADDRESS invalid");
   if (!ethers.isAddress(treasury)) throw new Error("TREASURY_ADDRESS invalid");
-  if (!ethers.isAddress(token)) throw new Error("PAYMENT_TOKEN_ADDRESS invalid");
-  if (permit2 && !ethers.isAddress(permit2)) throw new Error("PERMIT2_ADDRESS invalid");
-  if (bps < 0 || bps > 10_000) throw new Error("COMMISSION_BPS out of range (0..10000)");
 
+  // Deploy ReferrerRegistry
+  console.log("Deploying ReferrerRegistry...");
+  const Registry = await ethers.getContractFactory("ReferrerRegistry");
+  const registry = await Registry.deploy(owner);
+  await registry.waitForDeployment();
+  const registryAddress = await registry.getAddress();
+  console.log("ReferrerRegistry deployed at:", registryAddress);
+
+  // Deploy Payment
+  console.log("Deploying Payment...");
   const Payment = await ethers.getContractFactory("Payment");
-  const payment = await Payment.deploy(owner, treasury, token, bps);
-  const tx = payment.deploymentTransaction();
+  const payment = await Payment.deploy(owner, treasury, registryAddress);
   await payment.waitForDeployment();
-  const address = await payment.getAddress();
-  console.log("Payment deployed at:", address);
+  const paymentAddress = await payment.getAddress();
+  console.log("Payment deployed at:", paymentAddress);
 
-  if (permit2) {
-    const setTx = await payment.setPermit2(permit2);
-    await setTx.wait();
-    console.log("Permit2 set:", permit2);
+  // Setup USD-stable allowlist
+  if (usdcAddress && ethers.isAddress(usdcAddress)) {
+    const tx1 = await payment.setUsdStable(usdcAddress, true);
+    await tx1.wait();
+    console.log("USDC added to stable allowlist:", usdcAddress);
   }
 
-  const receipt = tx ? await tx.wait() : undefined;
+  if (usdtAddress && ethers.isAddress(usdtAddress)) {
+    const tx2 = await payment.setUsdStable(usdtAddress, true);
+    await tx2.wait();
+    console.log("USDT added to stable allowlist:", usdtAddress);
+  }
+
+  const receipt = await payment.deploymentTransaction()?.wait();
   const net = await ethers.provider.getNetwork();
   const chainId = Number(net.chainId);
   const artifact = {
-    address,
+    registry: registryAddress,
+    payment: paymentAddress,
     owner,
     treasury,
-    paymentToken: token,
-    commissionBps: bps,
-    permit2: permit2 || null,
     network: network.name,
     chainId,
     deployer: deployer.address,
-    txHash: tx?.hash || null,
+    txHash: receipt?.hash || null,
     blockNumber: receipt?.blockNumber || null,
   };
   const dir = path.join(process.cwd(), "deployments");
   mkdirSync(dir, { recursive: true });
-  const file = path.join(dir, `payment.${network.name}.json`);
+  const file = path.join(dir, `payment-v2.${network.name}.json`);
   writeFileSync(file, JSON.stringify(artifact, null, 2));
   console.log("Wrote deployment artifact:", file);
 }
@@ -59,5 +69,3 @@ main().catch((e) => {
   console.error(e);
   process.exit(1);
 });
-
-

@@ -2,7 +2,7 @@ Commission Payments – Abstract (UX, Data Flow, On-Chain Tx)
 
 Context
 
-We need a Solidity commission contract on Ethereum that accepts an ERC‑20 token for purchases, takes a reference ID per payment, and automatically forwards funds between the referrer (looked up by the reference ID) and the Knowd treasury (multisig). The frontend presents a payment option similar to BCF: user selects the token and provides a reference ID originating from the e‑commerce flow, then completes payment on-chain.
+We need a Solidity commission contract on Ethereum that accepts an ERC‑20 token for purchases, forwards 100% of the payment to the Knowd treasury (multisig), and pays out a reward in a separate token (TRUU) to provided referrers. The reward amount is derived by converting a per-transaction commission-equivalent portion of the payment amount via an oracle. The frontend presents a payment option similar to BCF: user selects the token and completes payment on-chain.
 
 User Experience
 
@@ -13,11 +13,10 @@ User Experience
 
 Data Flow
 
-- Inputs: `refId`, `amount` (frontend already knows price → `amount`).
-- Call: `pay(refId, amount)` pulls funds of the configured `paymentToken` via `transferFrom` (user must `approve` first) or via `permit` when supported.
-- Contract resolves `referrer = referrers[refId]` (must be enabled).
-- Split: `commissionAmount = amount * commissionBps / 10_000`, `treasuryAmount = amount - commissionAmount`.
-- Transfers: send `commissionAmount` to `referrer`, `treasuryAmount` to `treasury`.
+- Inputs: `amount`, `commissionBps`, `referrers[]` (addresses).
+- Call: `payWithReward(amount, commissionBps, referrers)` pulls funds of the configured `paymentToken` via `transferFrom` or via Permit2.
+- Conversion: compute `commissionEquivalent = amount * commissionBps / 10_000` (in payment token units), then `rewardAmount = oracle.quote(paymentToken, rewardToken, commissionEquivalent)`.
+- Transfers: send 100% of payment to `treasury`; split `rewardAmount` in TRUU equally across `referrers`.
 - Events emitted for indexing/reconciliation.
 
 
@@ -31,7 +30,7 @@ On-Chain Transactions
 Sign-Off Criteria
 
 - Provide the `paymentToken` address per network (local/testnet/mainnet).
-- Confirm global commission BPS policy and rounding behavior.
-- Confirm behavior for missing/disabled `refId` (reject vs send 100% to treasury).
+- Confirm global commission BPS policy and rounding behavior for reward distribution (last-recipient gets remainder to avoid dust).
+- Confirm behavior for missing/disabled `refId` in legacy path (send 100% to treasury, no reward).
 
 

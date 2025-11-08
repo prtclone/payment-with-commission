@@ -1,6 +1,6 @@
-## Payment Contract (with optional commission split)
+## Payment V2 Contract
 
-Minimal guide to build, test, and deploy the payment contract.
+Order-based payment processor with USD pricing, multi-token rewards, and hierarchical referrer distribution.
 
 ### Prerequisites
 
@@ -11,7 +11,6 @@ Minimal guide to build, test, and deploy the payment contract.
 
 ```bash
 pnpm install
-(pnpm approve-builds)
 ```
 
 ### Compile
@@ -26,7 +25,7 @@ pnpm compile
 pnpm test
 ```
 
-### Local node and deploy (localhost)
+### Local Deployment
 
 In one terminal:
 
@@ -34,15 +33,19 @@ In one terminal:
 make node-up
 ```
 
-In another terminal (same project directory):
+In another terminal:
 
 ```bash
 make deploy-local
 ```
 
-This deploys a mock USDC and the payment contract, then seeds a sample referrer.
+This deploys:
+- Mock tokens (USDC, TRUU, ETH)
+- Mock price oracle
+- ReferrerRegistry with sample hierarchy
+- Payment contract with allowlists configured
 
-### Sepolia/Mainnet deploy
+### Production Deployment
 
 Set environment variables (e.g., in `.env`):
 
@@ -52,67 +55,122 @@ SEPOLIA_RPC_URL=https://...
 MAINNET_RPC_URL=https://...
 
 # business params
-TREASURY_ADDRESS=0x...
-PAYMENT_TOKEN_ADDRESS=0x...   # USDC
-COMMISSION_BPS=1000            # default 10%
-PERMIT2_ADDRESS=0x...          # optional
+OWNER_ADDRESS=0x...          # Contract owner (multisig recommended)
+TREASURY_ADDRESS=0x...        # Treasury address
+USDC_ADDRESS=0x...           # USDC token address (optional, for allowlist)
+USDT_ADDRESS=0x...           # USDT token address (optional, for allowlist)
 ```
 
 Deploy:
 
 ```bash
 # Sepolia
-hardhat run scripts/deploy.ts --network sepolia
+NETWORK=sepolia pnpm deploy
 
 # Mainnet
-hardhat run scripts/deploy.ts --network mainnet
+NETWORK=mainnet pnpm deploy
 ```
 
-On success an artifact is written to `deployments/commission.<network>.json` with the address and tx info.
+On success, an artifact is written to `deployments/payment-v2.<network>.json` with addresses and transaction info.
 
-### Notes
+### Architecture
 
-- Permit2 is optional; if not provided at deploy, you can set it later via the owner-only `setPermit2(address)`.
-- Commit messages are checked with commitlint; use Conventional Commits (e.g., `feat:`, `fix:`, `docs:`).
+See [docs/architecture-v2.md](./docs/architecture-v2.md) for system architecture and [docs/process-flow.md](./docs/process-flow.md) for detailed process flows.
 
-### Frontend usage (ethers v6)
+### Key Features
 
-Amounts are in token units (USDC has 6 decimals). `refId` is `bytes32`.
+- **Order-based payments**: Create orders with USD pricing and per-order configuration
+- **USD pricing**: All orders priced in USD with oracle validation
+- **Multi-token rewards**: Support multiple reward tokens per order with configurable splits
+- **Hierarchical referrers**: On-chain registry with parent-managed child shares
+- **Oracle integration**: Chainlink-compatible price oracle interface
+- **USD-stable support**: Configurable allowlist for stablecoins (no oracle required)
 
-Approve + pay (primary flow):
+### Frontend Usage (ethers v6)
+
+#### Create Order (Admin)
 
 ```ts
 import { ethers } from 'ethers';
 
-const provider = new ethers.BrowserProvider(window.ethereum);
-const signer = await provider.getSigner();
+const payment = new ethers.Contract(paymentAddress, paymentAbi, signer);
 
-const usdc = new ethers.Contract(usdcAddress, erc20Abi, signer);
-const payment = new ethers.Contract(paymentContractAddress, paymentAbi, signer);
+const orderId = ethers.id("order-123"); // or ethers.encodeBytes32String("order-123")
+const priceUsd = ethers.parseUnits("100", 8); // $100 with 8 decimals
+const referrerId = ethers.encodeBytes32String("leaf-referrer");
 
-const refId = ethers.encodeBytes32String(orderId);
-await usdc.approve(paymentContractAddress, amount);
-await payment.pay(refId, amount);
-```
-
-Permit2 + payWithPermit2 (optional):
-
-```ts
-// 1) Build and sign a Permit2 PermitSingle using the Permit2 SDK (client-side)
-// permitted.token = usdcAddress, permitted.amount >= amount
-// spender = paymentContractAddress
-
-const permit = {
-  permitted: { token: usdcAddress, amount },
-  nonce: 0n,
-  deadline: BigInt(Math.floor(Date.now()/1000) + 3600),
-  spender: paymentContractAddress,
-  sigDeadline: BigInt(Math.floor(Date.now()/1000) + 3600),
+const referralConfig = {
+  rewardBps: 1000, // 10%
+  rewardTokens: [truuAddress],
+  tokenBps: [10000], // 100% to TRUU
+  tokenOracles: [priceOracleAddress]
 };
 
-// signature = await signPermit2(permit) // via Permit2 SDK/util
-
-await payment.payWithPermit2(refId, amount, permit, signature);
+await payment.createOrder(
+  orderId,
+  priceUsd,
+  usdcAddress,
+  ethers.ZeroAddress, // No oracle for USDC (stable)
+  referrerId,
+  100, // 1% tolerance
+  3600, // 1 hour max oracle age
+  referralConfig
+);
 ```
 
+#### Pay Order
 
+```ts
+const usdc = new ethers.Contract(usdcAddress, erc20Abi, signer);
+const amount = ethers.parseUnits("100", 6); // 100 USDC (6 decimals)
+
+// Approve
+await usdc.approve(paymentAddress, amount);
+
+// Pay
+await payment.pay(orderId, amount);
+```
+
+#### Register Referrer (Admin)
+
+```ts
+const registry = new ethers.Contract(registryAddress, registryAbi, signer);
+
+const referrerId = ethers.encodeBytes32String("referrer-1");
+const parentId = ethers.ZeroHash; // Leader has no parent
+
+await registry.registerReferrer(referrerId, referrerAddress, parentId);
+```
+
+#### Set Child Share (Parent)
+
+```ts
+// Parent sets how much their child keeps (in basis points)
+await registry.setChildShare(childId, 3000); // Child keeps 30%
+```
+
+### Events
+
+- `OrderCreated(orderId, priceUsd, acceptedToken, referrerId)`
+- `OrderCancelled(orderId)`
+- `OrderPaid(orderId, payer, acceptedToken, acceptedAmount)`
+- `RewardPaid(orderId, token, referrer, amount)`
+- `TreasuryPaid(orderId, token, amount)`
+
+### Security
+
+- ReentrancyGuard on all payment functions
+- SafeERC20 for all token operations
+- Oracle allowlist validation
+- Oracle age validation (maxOracleAge)
+- Slippage tolerance checks (toleranceBps)
+- Pausable for emergency stops
+- Ownable for access control
+
+### Notes
+
+- All USD amounts use 8 decimals (Chainlink standard)
+- Token amounts use native token decimals
+- Referrer hierarchy has maximum depth of 50 levels
+- Empty referral config routes 100% to treasury
+- Reward tokens must be pre-funded unless reward token == accepted token

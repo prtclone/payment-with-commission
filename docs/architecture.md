@@ -1,52 +1,20 @@
-Architecture (Draft)
+# Architecture (Legacy - V1)
 
-Components
+**Note: This document describes the legacy V1 architecture. For the current V2 implementation, see [architecture-v2.md](./architecture-v2.md) and [process-flow.md](./process-flow.md).**
 
-- Frontend (checkout): collects `refId` and amount; orchestrates approve/permit + pay call.
-- PaymentContract (Solidity): stores treasury, commissionBps, referrer mapping; processes payments.
-- Admin (multisig): manages configuration and referrers.
-- Indexer/Analytics (optional): consumes events for reconciliation and reporting.
+## V1 Components (Deprecated)
 
-Storage
+- PaymentContract (Solidity): Simple payment processing with fixed payment/reward tokens
+- Equal referrer splits
+- Single reward token per payment
+- Basic oracle interface
 
-- `address treasury`
-- `address paymentToken` (fixed ERC‑20 used for payments)
-- `uint16 commissionBps` (0..10_000)
-- `mapping(bytes32 => Referrer) referrers` where `Referrer { address account; bool enabled; }`
+## V2 Architecture
 
-Key Functions (indicative)
-
-- `pay(bytes32 refId, uint256 amount)` nonReentrant
-- `payWithPermit(...)` variants (optional)
-- `setPaymentToken(address token)` onlyOwner
-- `setTreasury(address)` onlyOwner
-- `setCommissionBps(uint16)` onlyOwner
-- `setReferrer(bytes32 refId, address account)` onlyOwner
-- `enableReferrer(bytes32 refId, bool enabled)` onlyOwner
-- `removeReferrer(bytes32 refId)` onlyOwner
-- `pause()` / `unpause()` onlyOwner (optional)
-- `rescueTokens(address token, uint256 amount)` onlyOwner
-
-Events
-
-- `PaymentProcessed(refId, payer, token, amount, commission, treasuryAmount)`
-- `CommissionPaid(refId, referrer, token, amount)`
-- `TreasuryPaid(token, amount)`
-- Admin change events for auditability
-
-Flows
-
-1) Payment
-   - Approve/permit → `pay(refId, amount)` (for stored `paymentToken`) → compute split → transfer to referrer & treasury → emit events.
-
-2) Admin
-   - Owner updates config and referrers; events emitted; no impact on past payments.
-
-Security Notes
-
-- Use SafeERC20 for all token operations; guard against non-standard returns.
-- Checks-effects-interactions order; apply ReentrancyGuard.
-- Validate inputs; prevent zero address assignments; fail closed on disabled referrers.
-- Prefer multisig ownership.
+See [architecture-v2.md](./architecture-v2.md) for the current order-based architecture with:
+- Order lifecycle management
+- USD pricing with oracle validation
+- Multi-token reward schedules per order
+- Hierarchical referrer distribution via on-chain registry
 
 

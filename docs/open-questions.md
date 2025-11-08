@@ -1,3 +1,12 @@
+Open Questions (v2 TRUU Rewards)
+
+- Oracle semantics: is `quote(paymentToken, rewardToken, paymentAmount)` the correct signature, and who operates the oracle? SLA and update cadence?
+- Decimal handling: we assume oracle returns reward amount already normalized for token decimals. If not, define normalization policy.
+- Funding source for TRUU rewards: contract currently requires pre-funding with TRUU. Should the contract mint TRUU (if mintable) or pull from a rewards distributor instead?
+- Failure mode when insufficient TRUU balance: we currently revert. Do we want partial payouts or buffer management?
+- Legacy path: removed in v2. Confirm no integrations depend on it.
+- Permit standards: maintain Permit2 only or add EIP-2612 support?
+- Rate rounding policy: last-recipient gets remainder. Acceptable?
 Open Questions (for Client Sign-Off)
 
 Payment UX

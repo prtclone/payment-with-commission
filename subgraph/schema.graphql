@@ -1,0 +1,109 @@
+type Order @entity {
+  id: ID! # orderId (bytes32)
+  priceUsd: BigInt!
+  acceptedToken: Token!
+  acceptedTokenOracle: Bytes
+  referrer: Referrer!
+  referrerId: Bytes!
+  toleranceBps: Int!
+  maxOracleAge: Int!
+  status: OrderStatus!
+  rewardBps: Int!
+  rewardTokens: [Token!]!
+  tokenBps: [Int!]!
+  tokenOracles: [Bytes!]!
+  createdAt: BigInt!
+  updatedAt: BigInt!
+  payer: Bytes
+  paidAmount: BigInt
+  paidAt: BigInt
+  payments: [Payment!]! @derivedFrom(field: "order")
+  rewards: [Reward!]! @derivedFrom(field: "order")
+  treasuryPayments: [TreasuryPayment!]! @derivedFrom(field: "order")
+}
+
+type Payment @entity {
+  id: ID! # transaction hash + log index
+  order: Order!
+  payer: Bytes!
+  acceptedToken: Token!
+  acceptedAmount: BigInt!
+  blockNumber: BigInt!
+  blockTimestamp: BigInt!
+  transactionHash: Bytes!
+}
+
+type Reward @entity {
+  id: ID! # transaction hash + log index
+  order: Order!
+  token: Token!
+  referrer: Referrer!
+  referrerId: Bytes # nullable - may not be available if referrer not indexed yet
+  referrerAddress: Bytes! # address from event
+  amount: BigInt!
+  blockNumber: BigInt!
+  blockTimestamp: BigInt!
+  transactionHash: Bytes!
+}
+
+type Referrer @entity {
+  id: ID! # referrerId (bytes32)
+  account: Bytes!
+  parentId: Bytes
+  parent: Referrer
+  children: [Referrer!]! @derivedFrom(field: "parent")
+  childShareBps: Int # share this referrer keeps when they are a child
+  registeredAt: BigInt!
+  updatedAt: BigInt!
+  totalRewards: BigInt!
+  totalOrders: Int!
+  orders: [Order!]! @derivedFrom(field: "referrer")
+  rewards: [Reward!]! @derivedFrom(field: "referrer")
+}
+
+type TreasuryPayment @entity {
+  id: ID! # transaction hash + log index
+  order: Order!
+  token: Token!
+  amount: BigInt!
+  blockNumber: BigInt!
+  blockTimestamp: BigInt!
+  transactionHash: Bytes!
+}
+
+type AdminAction @entity {
+  id: ID! # transaction hash + log index
+  action: AdminActionType!
+  target: Bytes!
+  value: Boolean
+  blockNumber: BigInt!
+  blockTimestamp: BigInt!
+  transactionHash: Bytes!
+}
+
+type Token @entity {
+  id: ID! # token address
+  isUsdStable: Boolean!
+  isOracleAllowed: Boolean!
+  totalOrders: Int!
+  totalPayments: Int!
+  totalRewards: Int!
+  orders: [Order!]! @derivedFrom(field: "acceptedToken")
+  payments: [Payment!]! @derivedFrom(field: "acceptedToken")
+  rewards: [Reward!]! @derivedFrom(field: "token")
+  treasuryPayments: [TreasuryPayment!]! @derivedFrom(field: "token")
+}
+
+enum OrderStatus {
+  Pending
+  Paid
+  Cancelled
+}
+
+enum AdminActionType {
+  TreasurySet
+  RegistrySet
+  UsdStableSet
+  OracleAllowedSet
+}
+

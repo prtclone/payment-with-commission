@@ -1,0 +1,74 @@
+specVersion: 0.0.5
+schema:
+  file: ./schema.graphql
+dataSources:
+  - kind: ethereum
+    name: Payment
+    network: {{network}}
+    source:
+      address: "{{Payment.address}}"
+      abi: Payment
+      startBlock: {{Payment.startBlock}}
+    mapping:
+      kind: ethereum/events
+      apiVersion: 0.0.7
+      language: wasm/assemblyscript
+      entities:
+        - Order
+        - Payment
+        - Reward
+        - TreasuryPayment
+        - AdminAction
+        - Token
+      abis:
+        - name: Payment
+          file: ../artifacts/contracts/Payment.sol/Payment.json
+        - name: ReferrerRegistry
+          file: ../artifacts/contracts/ReferrerRegistry.sol/ReferrerRegistry.json
+      eventHandlers:
+        - event: OrderCreated(indexed bytes32,uint256,address,bytes32)
+          handler: handleOrderCreated
+        - event: OrderCancelled(indexed bytes32)
+          handler: handleOrderCancelled
+        - event: OrderPaid(indexed bytes32,indexed address,address,uint256)
+          handler: handleOrderPaid
+        - event: RewardPaid(indexed bytes32,indexed address,indexed address,uint256)
+          handler: handleRewardPaid
+        - event: TreasuryPaid(indexed bytes32,indexed address,uint256)
+          handler: handleTreasuryPaid
+        - event: TreasurySet(indexed address)
+          handler: handleTreasurySet
+        - event: ReferrerRegistrySet(indexed address)
+          handler: handleReferrerRegistrySet
+        - event: UsdStableSet(indexed address,bool)
+          handler: handleUsdStableSet
+        - event: OracleAllowedSet(indexed address,bool)
+          handler: handleOracleAllowedSet
+      file: ./src/payment.ts
+  - kind: ethereum
+    name: ReferrerRegistry
+    network: {{network}}
+    source:
+      address: "{{ReferrerRegistry.address}}"
+      abi: ReferrerRegistry
+      startBlock: {{ReferrerRegistry.startBlock}}
+    mapping:
+      kind: ethereum/events
+      apiVersion: 0.0.7
+      language: wasm/assemblyscript
+      entities:
+        - Referrer
+        - AdminAction
+      abis:
+        - name: ReferrerRegistry
+          file: ../artifacts/contracts/ReferrerRegistry.sol/ReferrerRegistry.json
+      eventHandlers:
+        - event: ReferrerRegistered(indexed bytes32,indexed address,indexed bytes32)
+          handler: handleReferrerRegistered
+        - event: ReferrerUpdated(indexed bytes32,indexed address)
+          handler: handleReferrerUpdated
+        - event: ChildShareSet(indexed bytes32,indexed bytes32,uint16)
+          handler: handleChildShareSet
+      file: ./src/registry.ts
+templates: []
+
